@@ -163,4 +163,38 @@ namespace Services.Compiler.SqlBuilder
             };
         }
     }
+
+    public class DatabricksSqlDialect : BaseSqlDialect, ISqlDialect
+    {
+        public string Now() => "CURRENT_TIMESTAMP()";
+        public string Intersect() => "INTERSECT";
+        public string Except() => "EXCEPT";
+        public string Convert(ColumnType targetType, object value) => $"CAST({value} AS {ToSqlType(targetType)})";
+        public string DeclareParam(string name, ColumnType type, object value) => throw new NotImplementedException();
+        public string ToSqlParamName(string name) => $":{name}";
+
+        public string DateAdd(DateIncrementType incrType, int interval, object date)
+        {
+            // Databricks uses INTERVAL syntax similar to PostgreSQL
+            if (interval < 0)
+            {
+                return $"{date} - INTERVAL {Math.Abs(interval)} {ToSqlTime(incrType)}";
+            }
+            return $"{date} + INTERVAL {interval} {ToSqlTime(incrType)}";
+        }
+
+        public string ToSqlType(ColumnType type)
+        {
+            return type switch
+            {
+                ColumnType.String  => "STRING",
+                ColumnType.Integer => "INT",
+                ColumnType.Decimal => "DECIMAL(18,3)",
+                ColumnType.Date    => "TIMESTAMP",
+                ColumnType.Boolean => "BOOLEAN",
+                ColumnType.Guid    => "STRING",
+                _ => "STRING",
+            };
+        }
+    }
 }

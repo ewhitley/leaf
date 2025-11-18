@@ -286,4 +286,52 @@ namespace Services.Compiler
             return new BigQueryWrappedDbReader(results, rows);
         }
     }
+
+    /**
+     * Databricks
+     */
+    public class DatabricksQueryExecutor : BaseQueryExecutor
+    {
+        System.Data.Odbc.OdbcType ToSqlType(object val)
+        {
+            if (val is string)   return System.Data.Odbc.OdbcType.VarChar;
+            if (val is decimal)  return System.Data.Odbc.OdbcType.Decimal;
+            if (val is double)   return System.Data.Odbc.OdbcType.Double;
+            if (val is int)      return System.Data.Odbc.OdbcType.Int;
+            if (val is bool)     return System.Data.Odbc.OdbcType.Bit;
+            if (val is Guid)     return System.Data.Odbc.OdbcType.VarChar;
+            if (val is DateTime) return System.Data.Odbc.OdbcType.DateTime;
+            return System.Data.Odbc.OdbcType.VarChar;
+        }
+
+        System.Data.Odbc.OdbcParameter ToSqlParameter(QueryParameter q)
+        {
+            var parameter = new System.Data.Odbc.OdbcParameter($":{q.Name}", ToSqlType(q.Value));
+            parameter.Value = q.Value;
+
+            return parameter;
+        }
+
+        public override async Task<ILeafDbDataReader> ExecuteReaderAsync(
+            string connStr,
+            string query,
+            int timeout,
+            CancellationToken token,
+            IEnumerable<QueryParameter> parameters)
+        {
+            // Open connection
+            var conn = new System.Data.Odbc.OdbcConnection(connStr);
+            await conn.OpenAsync();
+
+            // Create command
+            var cmd = new System.Data.Odbc.OdbcCommand(query, conn);
+            cmd.CommandTimeout = timeout;
+            cmd.Parameters.AddRange(parameters.Select(p => ToSqlParameter(p)).ToArray());
+
+            // Execute reader
+            var reader = await cmd.ExecuteReaderAsync(token);
+
+            return new WrappedDbDataReader(conn, reader);
+        }
+    }
 }

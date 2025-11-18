@@ -471,7 +471,8 @@ namespace API.Options
             {
                 if (clinDbOpts.Rdbms == ClinDbOptions.RdbmsType.BigQuery
                     || clinDbOpts.Rdbms == ClinDbOptions.RdbmsType.MySql
-                    || clinDbOpts.Rdbms == ClinDbOptions.RdbmsType.MariaDb)
+                    || clinDbOpts.Rdbms == ClinDbOptions.RdbmsType.MariaDb
+                    || clinDbOpts.Rdbms == ClinDbOptions.RdbmsType.Databricks)
                 {
                     throw new LeafConfigurationException($"{clinDbOpts.Rdbms} cannot be used with the CTE query strategy. Change 'CTE' to 'PARALLEL'.");
                 }

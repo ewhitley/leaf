@@ -363,4 +363,50 @@ namespace Services.Cohort
             return output.ToString();
         }
     }
+
+    // Databricks
+    public class DatabricksCachedCohortPreparer : BaseCachedCohortPreparer
+    {
+        public DatabricksCachedCohortPreparer(
+            ICachedCohortFetcher cohortFetcher,
+            ISqlDialect dialect,
+            IOptions<CompilerOptions> compilerOpts)
+            : base(cohortFetcher, dialect, compilerOpts) { }
+
+        internal override string ExportedTransformHandler(bool exported) => exported ? "TRUE" : "FALSE";
+
+        public async override Task<string> Prepare(Guid queryId, bool exportedOnly)
+        {
+            return await Prepare(new Guid[] { queryId }, exportedOnly);
+        }
+
+        public async override Task<string> Prepare(IEnumerable<Guid> queryIds, bool exportedOnly)
+        {
+            var output = new StringBuilder();
+            var cohort = (await Task.WhenAll(queryIds
+                .Select(qid => cohortFetcher.FetchCohortAsync(qid, exportedOnly))))
+                .SelectMany(x => x);
+
+            // Create temp table - Databricks uses CREATE TEMPORARY TABLE
+            output.Append(@$"CREATE TEMPORARY TABLE {TempTableName} (
+                {FieldPersonId} {dialect.ToSqlType(ColumnType.String)},
+                {FieldExported} {dialect.ToSqlType(ColumnType.Boolean)},
+                {FieldSalt}     {dialect.ToSqlType(ColumnType.Guid)},
+                {FieldQueryId}  {dialect.ToSqlType(ColumnType.Guid)});"
+            );
+            output.AppendLine();
+
+            // Insert rows
+            foreach (var recs in Batch(cohort, batchSize))
+            {
+                output.Append($"INSERT INTO {TempTableName} ({FieldPersonId}, {FieldExported}, {FieldSalt}, {FieldQueryId})");
+                output.Append($"VALUES {string.Join(',', recs.Select(r => "(" + InsertDelimitedRow(r) + ")"))};");
+                output.AppendLine();
+            }
+
+            return output.ToString();
+        }
+
+        public override string Complete() => $"; DROP TABLE IF EXISTS {TempTableName}";
+    }
 }

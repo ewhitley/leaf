@@ -17,6 +17,7 @@ namespace Model.Options
         public const string POSTGRES = "POSTGRES";
         public const string ORACLE = "ORACLE";
         public const string BIGQUERY = "BIGQUERY";
+        public const string DATABRICKS = "DATABRICKS";
 
         string connectionString;
         public string ConnectionString
@@ -48,7 +49,7 @@ namespace Model.Options
 
         public RdbmsType Rdbms { get; set; }
 
-        public static readonly IEnumerable<string> ValidRdbms = new string[] { MSSQL, MYSQL, MARIADB, POSTGRES, ORACLE, BIGQUERY };
+        public static readonly IEnumerable<string> ValidRdbms = new string[] { MSSQL, MYSQL, MARIADB, POSTGRES, ORACLE, BIGQUERY, DATABRICKS };
         static bool IsValidRdbms(string value) => ValidRdbms.Contains(value);
 
         public void WithRdbms(string value)
@@ -79,6 +80,9 @@ namespace Model.Options
                 case BIGQUERY:
                     Rdbms = RdbmsType.BigQuery;
                     break;
+                case DATABRICKS:
+                    Rdbms = RdbmsType.Databricks;
+                    break;
             }
         }
 
@@ -89,7 +93,8 @@ namespace Model.Options
             MariaDb = 3,
             PostgreSql = 4,
             Oracle = 5,
-            BigQuery = 6
+            BigQuery = 6,
+            Databricks = 7
         }
 
         public ClinDbCohortOptions Cohort = new ClinDbCohortOptions();
